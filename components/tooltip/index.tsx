@@ -123,6 +123,13 @@ export interface AbstractTooltipProps extends LegacyTooltipProps {
    */
   destroyOnHidden?: boolean;
 
+  /**
+   * Automatically realign popup when trigger element's position changes
+   * (e.g., due to async content rendering above it).
+   * @since 6.4.0
+   */
+  autoAlign?: boolean;
+
   // ===================== Legacy ==============================
   /** @deprecated Please use `destroyOnHidden` instead */
   destroyTooltipOnHide?: boolean | { keepParent?: boolean };
@@ -162,6 +169,7 @@ const InternalTooltip = React.forwardRef<TooltipRef, InternalTooltipProps>((prop
     arrow: tooltipArrow,
     destroyTooltipOnHide,
     destroyOnHidden,
+    autoAlign = false,
     title,
     overlay,
     trigger,
@@ -314,6 +322,32 @@ const InternalTooltip = React.forwardRef<TooltipRef, InternalTooltipProps>((prop
   if ((!('open' in props) && noTitle) || inTableMeasureRow) {
     tempOpen = false;
   }
+
+  // ============================ AutoAlign ============================
+  // Observe documentElement so layout shifts that don't fire scroll/resize
+  // (e.g. async content rendered above the trigger) still trigger realign.
+  React.useEffect(() => {
+    if (!autoAlign || !tempOpen || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const triggerElement = tooltipRef.current?.nativeElement;
+    const docElement = typeof document !== 'undefined' ? document.documentElement : null;
+    if (!triggerElement && !docElement) {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      tooltipRef.current?.forceAlign();
+    });
+    if (triggerElement) {
+      observer.observe(triggerElement);
+    }
+    if (docElement) {
+      observer.observe(docElement);
+    }
+    return () => {
+      observer.disconnect();
+    };
+  }, [autoAlign, tempOpen]);
 
   // ============================= Render =============================
   const child =

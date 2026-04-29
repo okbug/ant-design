@@ -658,4 +658,60 @@ describe('Tooltip', () => {
     const arrow = container.querySelector('.ant-tooltip-arrow');
     expect(arrow).toHaveStyle({ background: 'red' });
   });
+
+  // https://github.com/ant-design/ant-design/issues/57809
+  it('`autoAlign` should observe documentElement when open', () => {
+    const observed: Element[] = [];
+    const originalResizeObserver = (window as any).ResizeObserver;
+    (window as any).ResizeObserver = class {
+      observe(target: Element) {
+        observed.push(target);
+      }
+      unobserve() {}
+      disconnect() {}
+    };
+
+    const { unmount, rerender } = render(
+      <Tooltip title="hello" open={false} autoAlign>
+        <span>trigger</span>
+      </Tooltip>,
+    );
+
+    const baselineDocObserves = observed.filter((el) => el === document.documentElement).length;
+
+    rerender(
+      <Tooltip title="hello" open autoAlign>
+        <span>trigger</span>
+      </Tooltip>,
+    );
+
+    const afterOpenDocObserves = observed.filter((el) => el === document.documentElement).length;
+    expect(afterOpenDocObserves).toBeGreaterThan(baselineDocObserves);
+
+    unmount();
+    (window as any).ResizeObserver = originalResizeObserver;
+  });
+
+  it('`autoAlign` disabled by default — no extra documentElement observation', () => {
+    const observed: Element[] = [];
+    const originalResizeObserver = (window as any).ResizeObserver;
+    (window as any).ResizeObserver = class {
+      observe(target: Element) {
+        observed.push(target);
+      }
+      unobserve() {}
+      disconnect() {}
+    };
+
+    const { unmount } = render(
+      <Tooltip title="hello" open>
+        <span>trigger</span>
+      </Tooltip>,
+    );
+
+    expect(observed.filter((el) => el === document.documentElement)).toHaveLength(0);
+
+    unmount();
+    (window as any).ResizeObserver = originalResizeObserver;
+  });
 });
